@@ -46,6 +46,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>
 const { useState, useRef, useCallback, useEffect } = React;
+
 const T = {
     bg: "#070D1A", bgCard: "#0D1629", bgPanel: "#111E35",
     border: "rgba(99,132,199,0.18)", borderHi: "rgba(99,132,199,0.35)",
@@ -242,13 +243,13 @@ async function processExcel(file) {
         // Valor a usar según tipo de cuenta
         let valor;
         if (tipo === "INGRESO")
-            valor = credito; // movimiento período
+            valor = credito - debito; // neto período
         else if (tipo === "DEVOLUCION")
-            valor = debito; // movimiento período
+            valor = debito - credito; // neto período (resta reversiones)
         else if (tipo === "GASTO")
-            valor = debito; // movimiento período
+            valor = debito - credito; // neto período (resta reversiones)
         else if (tipo === "COSTO")
-            valor = debito; // movimiento período
+            valor = debito - credito; // neto período (resta reversiones)
         else
             valor = saldoFinal; // posición al cierre (balance)
         cuentas.push({
@@ -510,13 +511,13 @@ async function processTerceros(file) {
             continue;
         let valor;
         if (tipo === "INGRESO")
-            valor = credito;
+            valor = credito - debito;
         else if (tipo === "DEVOLUCION")
-            valor = debito;
+            valor = debito - credito;
         else if (tipo === "GASTO")
-            valor = debito;
+            valor = debito - credito;
         else if (tipo === "COSTO")
-            valor = debito;
+            valor = debito - credito;
         else
             valor = Math.abs(parseNum(celT(COL_DEB + 2, r)));
         if (valor === 0)
@@ -864,10 +865,10 @@ function Dashboard({ data, onReset }) {
             addPage();
             let y = pageHeader("ESTADO DE RESULTADOS DETALLADO");
             const blocks = [
-                { s: "INGRESOS OPERACIONALES", items: data.cuentas.filter(c => c.tipo === "INGRESO" && c.saldoFinal > 0), total: rr.totalIngresos, c: T.teal, neg: false },
-                { s: "(-) DEVOLUCIONES EN VENTAS", items: data.cuentas.filter(c => c.tipo === "DEVOLUCION" && c.saldoFinal > 0), total: rr.totalDevoluciones, c: T.red, neg: true },
-                { s: "(-) COSTO DE VENTAS", items: data.cuentas.filter(c => c.tipo === "COSTO" && c.saldoFinal > 0), total: rr.totalCostoVentas, c: T.red, neg: true },
-                { s: "(-) GASTOS OPERACIONALES", items: data.cuentas.filter(c => c.tipo === "GASTO" && c.saldoFinal > 0), total: rr.totalGastos, c: T.gold, neg: true },
+                { s: "INGRESOS OPERACIONALES", items: data.cuentas.filter(c => c.tipo === "INGRESO" && c.saldoFinal !== 0), total: rr.totalIngresos, c: T.teal, neg: false },
+                { s: "(-) DEVOLUCIONES EN VENTAS", items: data.cuentas.filter(c => c.tipo === "DEVOLUCION" && c.saldoFinal !== 0), total: rr.totalDevoluciones, c: T.red, neg: true },
+                { s: "(-) COSTO DE VENTAS", items: data.cuentas.filter(c => c.tipo === "COSTO" && c.saldoFinal !== 0), total: rr.totalCostoVentas, c: T.red, neg: true },
+                { s: "(-) GASTOS OPERACIONALES", items: data.cuentas.filter(c => c.tipo === "GASTO" && c.saldoFinal !== 0), total: rr.totalGastos, c: T.gold, neg: true },
             ];
             blocks.forEach(block => {
                 if (y > H - 25) {
@@ -1293,10 +1294,10 @@ function Dashboard({ data, onReset }) {
                             data.periodo)),
                     React.createElement("div", { style: { padding: "24px" } },
                         [
-                            { section: "INGRESOS OPERACIONALES", items: ingresos.filter(c => c.saldoFinal > 0), total: r.totalIngresos, tc: T.teal, neg: false, tipo: "INGRESO" },
-                            { section: "(-) DEVOLUCIONES", items: devoluciones.filter(c => c.saldoFinal > 0), total: r.totalDevoluciones, tc: T.red, neg: true, tipo: "DEVOLUCION" },
-                            { section: "(-) COSTO DE VENTAS", items: costos.filter(c => c.saldoFinal > 0), total: r.totalCostoVentas, tc: T.red, neg: true, tipo: "COSTO" },
-                            { section: "(-) GASTOS OPERACIONALES", items: gastos.filter(c => c.saldoFinal > 0), total: r.totalGastos, tc: T.gold, neg: true, tipo: "GASTO" },
+                            { section: "INGRESOS OPERACIONALES", items: ingresos.filter(c => c.saldoFinal !== 0), total: r.totalIngresos, tc: T.teal, neg: false, tipo: "INGRESO" },
+                            { section: "(-) DEVOLUCIONES", items: devoluciones.filter(c => c.saldoFinal !== 0), total: r.totalDevoluciones, tc: T.red, neg: true, tipo: "DEVOLUCION" },
+                            { section: "(-) COSTO DE VENTAS", items: costos.filter(c => c.saldoFinal !== 0), total: r.totalCostoVentas, tc: T.red, neg: true, tipo: "COSTO" },
+                            { section: "(-) GASTOS OPERACIONALES", items: gastos.filter(c => c.saldoFinal !== 0), total: r.totalGastos, tc: T.gold, neg: true, tipo: "GASTO" },
                         ].map((block, bi) => (React.createElement("div", { key: bi, style: { marginBottom: 16 } },
                             React.createElement("div", { style: { fontSize: 9, fontWeight: 800, color: T.muted, textTransform: "uppercase", letterSpacing: "0.12em", padding: "6px 0", borderBottom: `1px solid ${T.border}`, marginBottom: 6 } }, block.section),
                             verTerceros && tieneTerceros ? (
@@ -1323,7 +1324,7 @@ function Dashboard({ data, onReset }) {
                                         React.createElement("span", { style: { fontSize: 10, fontFamily: "monospace", color: block.neg ? `${T.red}cc` : `${T.teal}cc` } }, moneyFull(ter.valor)))))));
                             })) : (
                             // Vista normal por cuenta — solo cuentas con valor > 0
-                            block.items.filter(c => c.saldoFinal > 0).map((c, i) => (React.createElement("div", { key: i, style: { display: "flex", justifyContent: "space-between", padding: "5px 12px", borderBottom: `1px solid ${T.border}20`, background: i % 2 === 0 ? "transparent" : "rgba(255,255,255,0.01)" } },
+                            block.items.filter(c => c.saldoFinal !== 0).map((c, i) => (React.createElement("div", { key: i, style: { display: "flex", justifyContent: "space-between", padding: "5px 12px", borderBottom: `1px solid ${T.border}20`, background: i % 2 === 0 ? "transparent" : "rgba(255,255,255,0.01)" } },
                                 React.createElement("div", { style: { display: "flex", gap: 10, alignItems: "center" } },
                                     React.createElement("span", { style: { fontSize: 10, color: T.muted, fontFamily: "monospace" } }, c.codigo),
                                     React.createElement("span", { style: { fontSize: 11, color: T.dimtxt } }, c.nombre)),
@@ -1479,6 +1480,7 @@ function App() {
             ? React.createElement(Dashboard, { data: result, onReset: () => setResult(null) })
             : React.createElement(UploadScreen, { onResult: setResult })));
 }
+
 window.App = App;
 
   </script>
